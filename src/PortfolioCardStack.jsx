@@ -20,6 +20,7 @@ export default function PortfolioCardStack() {
   const cardRefs = useRef([])
   const wheelDistanceRef = useRef(0)
   const wheelLockedRef = useRef(false)
+  const spotlightRef = useRef(null)
   const [activeCard, setActiveCard] = useState(null)
   const [expandedCard, setExpandedCard] = useState(null)
   const [progress, setProgress] = useState(0)
@@ -41,6 +42,29 @@ export default function PortfolioCardStack() {
     }, section)
     return () => context.revert()
   }, [])
+
+  useLayoutEffect(() => {
+    const spotlight = document.querySelector('.stack-gallery__spotlight')
+    if (!spotlight || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return undefined
+
+    const backdrop = spotlight.querySelector('.stack-gallery__backdrop')
+    const card = spotlight.querySelector('.stack-gallery__spotlight-card')
+    const art = spotlight.querySelector('.stack-gallery__spotlight-art')
+    const content = spotlight.querySelector('.stack-gallery__spotlight-content')
+    const pieces = content?.querySelectorAll('small, h3, p, .stack-gallery__spotlight-divider, .stack-gallery__spotlight-label, li')
+    const context = gsap.context(() => {
+      gsap.set(backdrop, { autoAlpha: 0 })
+      gsap.set(card, { autoAlpha: 0, y: 40, scale: .84, rotationY: -72, transformPerspective: 1400, transformOrigin: '50% 50%' })
+      gsap.set(art, { scale: 1.12 })
+      gsap.set(pieces, { autoAlpha: 0, y: 18 })
+      gsap.timeline()
+        .to(backdrop, { autoAlpha: 1, duration: .24, ease: 'power1.out' })
+        .to(card, { autoAlpha: 1, y: 0, scale: 1, rotationY: 0, duration: .62, ease: 'power4.out' }, '<')
+        .to(art, { scale: 1, duration: .72, ease: 'power3.out' }, '<+.06')
+        .to(pieces, { autoAlpha: 1, y: 0, duration: .38, stagger: .055, ease: 'power3.out' }, '-=.32')
+    }, spotlight)
+    return () => context.revert()
+  }, [expandedCard])
 
   const updateProgress = () => {
     const rail = railRef.current
@@ -75,17 +99,46 @@ export default function PortfolioCardStack() {
     moveCarousel(wheelDistanceRef.current > 0 ? 1 : -1)
     wheelDistanceRef.current = 0
     wheelLockedRef.current = true
-    window.setTimeout(() => { wheelLockedRef.current = false }, 520)
+    // Deliberately pace vertical scrolling: one complete poster step at a time.
+    window.setTimeout(() => { wheelLockedRef.current = false }, 900)
   }
   // Full-bleed artwork needs a stable frame; motion is kept on the card, not the image.
   const tiltCard = () => {}
   const resetTilt = () => {}
+  const openCard = (index) => {
+    if (expandedCard !== null) return
+    const inner = cardRefs.current[index]?.querySelector('.stack-gallery__card-inner')
+    if (!inner || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setExpandedCard(index)
+      return
+    }
+    gsap.killTweensOf(inner)
+    gsap.timeline()
+      .set(inner, { transformPerspective: 1100, transformOrigin: '50% 50%' })
+      .to(inner, { rotationY: -90, scale: .94, duration: .2, ease: 'power2.in' })
+      .set(inner, { rotationY: 90 })
+      .to(inner, { rotationY: 0, scale: 1, duration: .25, ease: 'power3.out', onComplete: () => setExpandedCard(index) })
+  }
+  const closeExpandedCard = () => {
+    const spotlight = spotlightRef.current
+    if (!spotlight || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setExpandedCard(null)
+      return
+    }
+    const backdrop = spotlight.querySelector('.stack-gallery__backdrop')
+    const card = spotlight.querySelector('.stack-gallery__spotlight-card')
+    const content = spotlight.querySelector('.stack-gallery__spotlight-content')
+    gsap.timeline({ onComplete: () => setExpandedCard(null) })
+      .to(content, { autoAlpha: 0, y: 14, duration: .17, ease: 'power2.in' })
+      .to(card, { autoAlpha: 0, y: 28, scale: .9, rotationY: 52, duration: .28, ease: 'power2.in' }, '<+.04')
+      .to(backdrop, { autoAlpha: 0, duration: .2, ease: 'power1.in' }, '<')
+  }
   const expandedStack = expandedCard === null ? null : STACKS[expandedCard]
 
   return <><section className="stack-gallery" ref={sectionRef} id="tech-stack" aria-labelledby="tech-stack-title" onWheel={handleCarouselWheel}>
-    <div className="stack-gallery__intro"><p>Capability index / 02</p><h2 className="stack-gallery__heading" id="tech-stack-title"><span>My Tech-Stack &amp; Skills</span></h2><p>Six disciplines, one connected practice.</p></div>
+    <div className="stack-gallery__intro"><p>Capability Index / 02</p><h2 className="stack-gallery__heading" id="tech-stack-title"><span>My Tech-Stack &amp;<br />Skills</span></h2><p>Six disciplines, one connected practice.</p></div>
     <div className="stack-gallery__viewport"><div className="stack-gallery__rail" ref={railRef} onScroll={updateProgress} onKeyDown={(event) => { if (event.key === 'ArrowRight') moveCarousel(1); if (event.key === 'ArrowLeft') moveCarousel(-1) }} tabIndex="0" aria-label="Technology skill cards">
-      {STACKS.map((stack, index) => <article ref={(node) => { cardRefs.current[index] = node }} className={`stack-gallery__card stack-gallery__card--${stack.art} ${activeCard === index ? 'is-active' : ''}`} key={stack.title} onMouseEnter={() => setActiveCard(index)} onMouseLeave={() => { setActiveCard(null); resetTilt(index) }} onPointerMove={(event) => tiltCard(event, index)} onClick={() => setExpandedCard(index)}>
+      {STACKS.map((stack, index) => <article ref={(node) => { cardRefs.current[index] = node }} className={`stack-gallery__card stack-gallery__card--${stack.art} ${activeCard === index ? 'is-active' : ''}`} key={stack.title} onMouseEnter={() => setActiveCard(index)} onMouseLeave={() => { setActiveCard(null); resetTilt(index) }} onPointerMove={(event) => tiltCard(event, index)} onClick={() => openCard(index)}>
         <div className="stack-gallery__card-inner">
           <div className="stack-gallery__card-face stack-gallery__card-face--front"><div className="stack-gallery__art stack-gallery__art--image" aria-hidden="true"><img src={stack.image} alt="" /></div><div className="stack-gallery__copy"><small>{String(index + 1).padStart(2, '0')}</small><h3>{stack.title}</h3><ul>{stack.skills.map((skill) => <li key={skill}>{skill}</li>)}</ul></div></div>
           <div className="stack-gallery__card-face stack-gallery__card-face--back"><button type="button" className="stack-gallery__close" aria-label="Close skill details" onClick={(event) => { event.stopPropagation(); setExpandedCard(null) }}>×</button><small>Toolkit / {String(index + 1).padStart(2, '0')}</small><h3>{stack.title}</h3><p>{stack.tagline}</p><ul>{stack.skills.map((skill) => <li key={skill}>{skill}</li>)}</ul></div>

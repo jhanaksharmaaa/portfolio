@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { gsap } from 'gsap'
 
 const PRIMARY_LINKS = [
-  ['01', 'TECH-STACK & SKILLS', '#tech-stack'],
+  ['01', 'EDUCATION', '#education'],
   ['02', 'WORK EXPERIENCE', '#work-experience'],
   ['03', 'PROJECTS', '#projects'],
   ['04', 'CONTACT', 'mailto:hello@saanvisharma.dev'],
@@ -47,6 +47,7 @@ export default function EditorialHeader() {
     const timeline = gsap.timeline({
       onComplete: () => {
         setIsOpen(false)
+        window.dispatchEvent(new CustomEvent('portfolio:menu-state', { detail: { open: false } }))
         completeNavigation()
         menuButtonRef.current?.focus()
       },
@@ -61,6 +62,7 @@ export default function EditorialHeader() {
 
   const openMenu = () => {
     if (timelineRef.current?.isActive()) return
+    window.dispatchEvent(new CustomEvent('portfolio:menu-state', { detail: { open: true } }))
     setIsOpen(true)
   }
 
@@ -135,7 +137,7 @@ export default function EditorialHeader() {
           <span className="editorial-button-mask"><span>{isOpen ? 'CLOSE' : 'MENU'}</span></span>
         </button>
       </header>
-      <aside ref={overlayRef} id="editorial-menu" className={`editorial-menu ${isOpen ? 'is-open' : ''}`} aria-hidden={!isOpen} aria-label="Site navigation">
+      <aside ref={overlayRef} id="editorial-menu" className={`editorial-menu ${isOpen ? 'is-open' : ''}`} aria-hidden={!isOpen} aria-label="Site navigation" inert={!isOpen ? '' : undefined}>
         <span ref={(node) => { labelRefs.current[0] = node }} className="editorial-menu__explore">Explore</span>
         <nav className="editorial-menu__primary" aria-label="Primary navigation" onMouseLeave={restoreLinks}>
           {PRIMARY_LINKS.map(([index, label, href], position) => (

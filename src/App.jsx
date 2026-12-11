@@ -137,7 +137,7 @@ function App() {
     if (!prefersReducedMotion.matches) {
       smoothScroll.current = new LocomotiveScroll({
         lenisOptions: {
-          lerp: 0.085,
+          lerp: 0.13,
           smoothWheel: true,
           syncTouch: false,
         },
@@ -145,9 +145,16 @@ function App() {
       })
     }
 
+    const setMenuScrollState = (event) => {
+      if (event.detail?.open) smoothScroll.current?.stop?.()
+      else smoothScroll.current?.start?.()
+    }
+    window.addEventListener('portfolio:menu-state', setMenuScrollState)
+
     return () => {
       window.removeEventListener('portfolio:scroll-to', scrollToTarget)
       window.removeEventListener('scroll', trackNativeScroll)
+      window.removeEventListener('portfolio:menu-state', setMenuScrollState)
       smoothScroll.current?.destroy()
       smoothScroll.current = null
       document.documentElement.classList.remove('header-is-hidden')
@@ -197,7 +204,7 @@ function App() {
     <main className={`loader-page ${displayedProgress < 100 ? 'is-preparing' : ''} ${screen === 'launching' ? 'is-launching' : ''}`}>
       <div className="identity-flip" aria-label="Saanvi Sharma, software developer, MEAN and MERN stack">
         <div className="identity-cube">
-          <p className="identity-line identity-front"><span>Saanvi Sharma.</span><i>/</i> Software Developer <i>/</i> MERN &amp; MEAN Stack</p>
+          <p className="identity-line identity-front"><span>Saanvi Sharma.</span><i>/</i><b>Software Developer</b><i>/</i><b>MERN &amp; MEAN Stack</b></p>
           <p className="identity-line identity-top">I build thoughtful digital experiences.</p>
         </div>
       </div>
