@@ -6,6 +6,7 @@ import MacbookScrollDemo from './MacbookScrollDemo'
 import PortfolioCardStack from './PortfolioCardStack'
 import EditorialHeader from './EditorialHeader'
 import EducationSection from './EducationSection'
+import KineticProjectsTransition from './KineticProjectsTransition'
 import './App.css'
 
 const PRELOADER_DURATION = 2000
@@ -97,6 +98,8 @@ function App() {
     if (screen !== 'home') return undefined
     const previousOverflow = document.body.style.overflow
     const previousOverflowX = document.body.style.overflowX
+    // A pinned horizontal animation must never leave the document scrolled sideways.
+    window.scrollTo({ left: 0, top: window.scrollY, behavior: 'instant' })
     document.body.style.overflow = 'auto'
     document.body.style.overflowX = 'hidden'
 
@@ -110,13 +113,13 @@ function App() {
     if (screen !== 'home') return undefined
 
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
-    let previousScroll = window.scrollY
     const updateHeaderVisibility = (scrollPosition) => {
       const nextScroll = Math.max(0, Number(scrollPosition) || 0)
-      const scrollDelta = nextScroll - previousScroll
-      if (Math.abs(scrollDelta) < 4) return
-      document.documentElement.classList.toggle('header-is-hidden', nextScroll > 84 && scrollDelta > 0)
-      previousScroll = nextScroll
+      const landingPage = document.querySelector('.home-hero')
+      const pastLandingPage = landingPage
+        ? landingPage.getBoundingClientRect().bottom <= 64
+        : nextScroll > window.innerHeight * .65
+      document.documentElement.classList.toggle('header-is-hidden', pastLandingPage)
     }
     const trackNativeScroll = () => updateHeaderVisibility(window.scrollY)
     const scrollToTarget = (event) => {
@@ -133,6 +136,7 @@ function App() {
 
     window.addEventListener('portfolio:scroll-to', scrollToTarget)
     window.addEventListener('scroll', trackNativeScroll, { passive: true })
+    updateHeaderVisibility(window.scrollY)
 
     if (!prefersReducedMotion.matches) {
       smoothScroll.current = new LocomotiveScroll({
@@ -173,6 +177,9 @@ function App() {
         <EducationSection />
         <PortfolioCardStack />
         <MacbookScrollDemo />
+        <section className="aurora-wash" aria-label="Colour transition into projects">
+          <KineticProjectsTransition />
+        </section>
         <footer className="portfolio-footer">
           <div className="footer-meta">
             <span>Available for select projects</span>

@@ -1,6 +1,9 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MacbookScroll } from "./components/ui/macbook-scroll";
+
+gsap.registerPlugin(ScrollTrigger);
 
 type CursorProps = { color: string; label: string; className?: string };
 
@@ -166,7 +169,85 @@ function LiveEditedWord() {
 
 export default function MacbookScrollDemo() {
   const [activeExperience, setActiveExperience] = useState(0);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const navigationRef = useRef<HTMLElement>(null);
+  const copyRef = useRef<HTMLDivElement>(null);
+  const numberRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const magneticMovers = useRef<Record<number, { x: ReturnType<typeof gsap.quickTo>; y: ReturnType<typeof gsap.quickTo> }>>({});
   const experience = WORK_EXPERIENCES[activeExperience];
+
+  const animateIndexHover = (index: number, expanded: boolean) => {
+    const number = numberRefs.current[index];
+    if (!number) return;
+    const isActive = activeExperience === index;
+    gsap.killTweensOf(number);
+    gsap.to(number, { color: expanded ? "#f36d21" : isActive ? "#111110" : "#969aa1", duration: .35, ease: "power3.out", overwrite: "auto" });
+  };
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const navigation = navigationRef.current;
+    if (!stage || !navigation) return undefined;
+
+    const context = gsap.context(() => {
+      numberRefs.current.forEach((number, index) => {
+        if (!number) return;
+        magneticMovers.current[index] = {
+          x: gsap.quickTo(number, "x", { duration: .4, ease: "power3.out" }),
+          y: gsap.quickTo(number, "y", { duration: .4, ease: "power3.out" }),
+        };
+      });
+      gsap.set(navigation, { autoAlpha: 0, x: -10 });
+      gsap.to(navigation, {
+        autoAlpha: 1,
+        x: 0,
+        duration: .4,
+        ease: "power3.out",
+        scrollTrigger: { trigger: stage, start: "top 75%", end: "bottom 25%", toggleActions: "play reverse play reverse" },
+      });
+      ScrollTrigger.create({
+        trigger: stage,
+        start: "top center",
+        end: "bottom center",
+        onUpdate: (self) => setActiveExperience(self.progress < .5 ? 0 : 1),
+        onLeaveBack: () => setActiveExperience(0),
+      });
+    }, stage);
+    return () => {
+      magneticMovers.current = {};
+      context.revert();
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const timeline = gsap.timeline({ defaults: { ease: "power3.out", overwrite: "auto" } });
+    numberRefs.current.forEach((number, index) => {
+      if (!number) return;
+      timeline.to(number, { scale: activeExperience === index ? 1 : 20 / 42, color: activeExperience === index ? "#111110" : "#969aa1", opacity: activeExperience === index ? 1 : .78, duration: .45 }, 0);
+    });
+    if (copyRef.current) {
+      gsap.set(copyRef.current, { clearProps: "clipPath" });
+      timeline.fromTo(copyRef.current, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: .65 }, 0);
+    }
+    return () => timeline.kill();
+  }, [activeExperience]);
+
+  const moveMagnet = (index: number, event: React.PointerEvent<HTMLButtonElement>) => {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = Math.max(-8, Math.min(8, (event.clientX - (bounds.left + bounds.width / 2)) * .16));
+    const y = Math.max(-8, Math.min(8, (event.clientY - (bounds.top + bounds.height / 2)) * .22));
+    magneticMovers.current[index]?.x(x);
+    magneticMovers.current[index]?.y(y);
+  };
+
+  const resetMagnet = (index: number) => {
+    magneticMovers.current[index]?.x(0);
+    magneticMovers.current[index]?.y(0);
+  };
+
+  const selectExperience = (index: number) => {
+    setActiveExperience(index);
+  };
 
   return (
     <div className="w-full overflow-hidden bg-white" id="work-experience">
@@ -178,18 +259,18 @@ export default function MacbookScrollDemo() {
         </h2>
         <p className="mx-auto mt-6 max-w-xl text-sm leading-relaxed text-neutral-500 sm:mt-7 sm:text-lg">Building thoughtful products alongside curious people, clear ideas, and the occasional well-timed coffee.</p>
       </header>
-      <div className="work-experience__stage">
-        <nav className="work-experience__dots" aria-label="Work experience timeline">
-          {WORK_EXPERIENCES.map((item, index) => <button key={item.role} type="button" className={activeExperience === index ? "is-active" : ""} onClick={() => setActiveExperience(index)} aria-pressed={activeExperience === index} aria-label={`Show ${item.role}, ${item.period}`}><span aria-hidden="true" /> <em>{item.role}</em></button>)}
+      <div className="work-experience__stage" ref={stageRef}>
+        <nav className="work-experience__dots" ref={navigationRef} aria-label="Work experience timeline">
+          {WORK_EXPERIENCES.map((item, index) => <button key={item.role} type="button" className={activeExperience === index ? "is-active" : ""} onClick={() => selectExperience(index)} onPointerEnter={() => animateIndexHover(index, true)} onPointerMove={(event) => moveMagnet(index, event)} onPointerLeave={() => { resetMagnet(index); animateIndexHover(index, false); }} onFocus={() => animateIndexHover(index, true)} onBlur={() => animateIndexHover(index, false)} aria-current={activeExperience === index ? "true" : undefined} aria-label={`Show ${item.role}, ${item.period}`}><span className="work-experience__number" ref={(node) => { numberRefs.current[index] = node; }} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span></button>)}
         </nav>
-        <MacbookScroll src="/macbook-dashboard.png" showGradient={false} experienceOverlay={<ExperienceCopy experience={experience} />} />
+        <MacbookScroll src="/macbook-dashboard.png" showGradient={false} experienceOverlay={<ExperienceCopy experience={experience} copyRef={copyRef} />} />
       </div>
     </div>
   );
 }
 
-function ExperienceCopy({ experience }: { experience: (typeof WORK_EXPERIENCES)[number] }) {
-  return <div className="work-experience__copy" key={experience.role}>
+function ExperienceCopy({ experience, copyRef }: { experience: (typeof WORK_EXPERIENCES)[number]; copyRef: React.RefObject<HTMLDivElement | null> }) {
+  return <div className="work-experience__copy" ref={copyRef} key={experience.role}>
     <div className="work-experience__identity"><p>{experience.company}</p><span>{experience.location}</span><h3>{experience.role}</h3></div>
     <div className="work-experience__details"><p className="work-experience__period">{experience.period}</p><p>{experience.summary}</p><ul>{experience.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}</ul></div>
   </div>;
